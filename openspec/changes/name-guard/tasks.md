@@ -25,10 +25,10 @@
 
 ## 3. Harden the guard (review findings #67–#70)
 
-- [ ] 3.1 Capture each search's exit status and fail on statuses other than 0 and 1, through one shared `check` function (#67)
-- [ ] 3.2 Drop `-q` from the PR-text `grep` so it reads to the end and `printf` can't take SIGPIPE (#68)
-- [ ] 3.3 Add a `concurrency` group per workflow and ref with `cancel-in-progress: false` (#69)
-- [ ] 3.4 Widen the pattern to `'gh[-_[:space:]]*h'` + `'ud'` (#70)
-- [ ] 3.5 Add the tracked-path check via `git ls-files`
-- [ ] 3.6 State the scope, the signal-only posture and the fail-closed behavior in the workflow header
-- [ ] 3.7 Verify locally against a scratch repository (clean, content match, path match, long body, unreadable repo) and run `actionlint`
+- [x] 3.1 Capture each search's exit status and fail on statuses other than 0 and 1, through one shared `check` function (#67)
+- [x] 3.2 Drop `-q` from the PR-text `grep` so it reads to the end and `printf` can't take SIGPIPE (#68)
+- [x] 3.3 Add a `concurrency` group per workflow and ref with `cancel-in-progress: false` (#69)
+- [x] 3.4 Widen the pattern to `'gh[-_[:space:]]*h'` + `'ud'` (#70)
+- [x] 3.5 Add the tracked-path check via `git ls-files`
+- [x] 3.6 State the scope, the signal-only posture and the fail-closed behavior in the workflow header
+- [x] 3.7 Verify locally against a scratch repository (clean, content match, path match, long body, unreadable repo) and run `actionlint`
