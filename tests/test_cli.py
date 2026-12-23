@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from conftest import req
+from packaging.version import Version
 
 from snake_eyes import __version__
 from snake_eyes.__main__ import main
@@ -75,7 +76,8 @@ def test_main_stdio_reconfigures_real_streams(
 
 
 def test_version_constant() -> None:
-    assert __version__ == "0.1.0"
+    # main holds 0.0.0.dev0; release.yml sets the tag's version, normalized.
+    assert str(Version(__version__)) == __version__
 
 
 def test_version_is_single_sourced() -> None:

@@ -1,16 +1,30 @@
-# Publishes snake-eyes to PyPI. Run from main with the tag (don't push
-# tags yourself):
+# Release
+# =======
+# One-click release, run by a maintainer from main with the version tag
+# (don't push tags yourself):
 #
-#   gh workflow run release.yml -f tag=v0.2.0
+#   gh workflow run release.yml -f tag=v0.2.1
 #
-# The front half is jflowers/ship's shared tag-release.yml: the run must be
-# on main; org-infra's preflight checks the tag (semver, new, newer than the
-# last), that the CI checks below passed on HEAD and that there are
-# unreleased commits, then creates the tag; the GitHub release is created
-# with generated notes. The publish job below then checks out the tag,
-# builds the sdist and wheel, publishes them to PyPI through trusted
-# publishing (OIDC) in the protected `release` environment, generates an
-# SPDX SBOM, and uploads all of them to the release.
+#   1. release  — jflowers/ship's shared tag-release.yml: the run is on
+#                 main (or a ship/release/ branch at a commit of it);
+#                 complytime/org-infra's preflight validates the tag
+#                 (semver, unique, newer than the last tag), checks that
+#                 ci.yml passed on HEAD and that there are unreleased
+#                 commits, then creates the annotated tag. The
+#                 `release-tag-protection` ruleset makes v* tags immutable
+#                 once created: no deletion, no moves.
+#   2. publish  — in the protected `release` environment (a reviewer
+#                 approves the run: the one human approval in a release),
+#                 checks out the tag, sets the package version from the
+#                 tag (not committed; main holds 0.0.0.dev0), reruns the
+#                 CI gates below, builds the sdist and wheel and publishes
+#                 them through PyPI trusted publishing (OIDC; no tokens).
+#                 Skipped if the version is already on PyPI (its files are
+#                 downloaded from PyPI instead), so re-runs are safe.
+#                 Then it generates an SPDX SBOM and, only once PyPI has
+#                 the version, creates the GitHub release for the tag with
+#                 generated notes (a prerelease for -suffix tags) and
+#                 uploads the distributions and the SBOM to it.
 #
 # PyPI's trusted publisher names this repository, this file (release.yml)
 # and the `release` environment, so the publish step stays in this job: it
@@ -22,29 +36,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g., v0.1.0)'
+        description: "Release tag; the package version is taken from it (e.g., v0.2.1)"
         required: true
         type: string
-      skip_semver_check:
-        description: 'Skip semver ordering validation'
-        required: false
-        type: boolean
-        default: false
-      skip_ci_checks:
-        description: 'Skip CI check-run verification'
-        required: false
-        type: boolean
-        default: false
-      skip_unreleased_check:
-        description: 'Skip unreleased-commit check'
-        required: false
-        type: boolean
-        default: false
 
 permissions: {}
 
 concurrency:
-  group: release
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
@@ -54,10 +53,10 @@ jobs:
     with:
       tag: ${{ inputs.tag }}
       ci_checks: '["test (3.11)", "test (3.12)"]'
-      skip_semver_check: ${{ inputs.skip_semver_check }}
-      skip_ci_checks: ${{ inputs.skip_ci_checks }}
-      skip_unreleased_check: ${{ inputs.skip_unreleased_check }}
       allow_prerelease: true
+      # The publish job creates the release once PyPI has the version, so a
+      # failed publish leaves no empty release behind.
+      github_release: false
     permissions:
       contents: write
       checks: read
@@ -72,10 +71,11 @@ jobs:
       name: release
       url: https://pypi.org/p/snake-eyes-analyzer
     permissions:
-      contents: write # uploads to the release
+      contents: write # creates the release and uploads to it
       id-token: write # trusted publishing
     env:
       TAG: ${{ needs.release.outputs.tag }}
+      PACKAGE: snake-eyes-analyzer
     steps:
       - name: Check out the release tag
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -85,12 +85,79 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.12"
+
+      # v0.2.1 -> 0.2.1, v0.3.0-rc.1 -> 0.3.0rc1 (PEP 440, as PyPI names it).
+      - name: Version from the tag
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(uv run --no-project --with packaging python -c \
+            'import sys; from packaging.version import Version; print(Version(sys.argv[1]))' "${TAG#v}")
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/$PACKAGE/$version/json")
+          case "$code" in
+            200) published=true
+                 echo "::notice::$PACKAGE $version is already on PyPI; skipping the checks and publishing" ;;
+            404) published=false ;;
+            *)   echo "::error::PyPI answered $code for $PACKAGE $version"; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
+      - name: Set the package version
+        if: steps.version.outputs.published == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          file=src/snake_eyes/__init__.py
+          sed -i -E "s/^__version__ = \".*\"$/__version__ = \"$VERSION\"/" "$file"
+          grep -qxF "__version__ = \"$VERSION\"" "$file" || { echo "::error::couldn't set __version__ in $file"; exit 1; }
+
+      # The gates ci.yml ran on HEAD, rerun on the tag with its version set.
+      - name: Check
+        if: steps.version.outputs.published == 'false'
+        run: |
+          set -euo pipefail
+          uv sync --locked --reinstall-package snake-eyes-analyzer
+          uv run ruff check src/ tests/
+          uv run ruff format --check src/ tests/
+          uv run mypy src/
+          uv run pytest --cov=snake_eyes --cov-report=term-missing --cov-fail-under=85
 
       - name: Build sdist and wheel
-        run: uv build
+        if: steps.version.outputs.published == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          uv build
+          ls dist/
+          # Both files must carry the tag's version, or PyPI gets the wrong one.
+          [ -f "dist/snake_eyes_analyzer-$VERSION.tar.gz" ] && [ -f "dist/snake_eyes_analyzer-$VERSION-py3-none-any.whl" ] \
+            || { echo "::error::dist/ doesn't hold $VERSION's sdist and wheel"; exit 1; }
 
       - name: Publish distributions to PyPI
+        if: steps.version.outputs.published == 'false'
         uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+
+      # On a re-run after the publish, attach the files PyPI has rather than
+      # a rebuild whose hashes could differ.
+      - name: Download the published distributions
+        if: steps.version.outputs.published == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl -fsSL "https://pypi.org/pypi/$PACKAGE/$VERSION/json" \
+            | jq -r '.urls[] | "\(.url) \(.digests.sha256) \(.filename)"' \
+            | while read -r url sha file; do
+                curl -fsSL -o "dist/$file" "$url"
+                echo "$sha  dist/$file" | sha256sum -c -
+              done
 
       - name: Generate SPDX SBOM
         uses: anchore/sbom-action@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26 # v0.24.2
@@ -99,7 +166,19 @@ jobs:
           format: spdx-json
           output-file: sbom.spdx.json
 
-      - name: Upload to the release
+      - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/* sbom.spdx.json --repo "$GITHUB_REPOSITORY" --clobber
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists; uploading to it"
+          else
+            flags=(--verify-tag --generate-notes)
+            case "$TAG" in
+              *-*) flags+=(--prerelease) ;;
+            esac
+            gh release create "$TAG" "${flags[@]}"
+          fi
+          gh release upload "$TAG" dist/* sbom.spdx.json --clobber
