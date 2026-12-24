@@ -5,6 +5,11 @@
 #
 #   gh workflow run release.yml -f tag=v0.2.1
 #
+# A dispatcher that needs to find the run it started (to review the
+# `release` environment's deployment for that run and no other) also sends
+# a random `nonce`. It isn't a secret: it only names the run, through the
+# run name ("release <tag> <nonce>"). Leave it out by hand.
+#
 #   1. release  — jflowers/ship's shared tag-release.yml: the run is on
 #                 main (or a ship/release/ branch at a commit of it);
 #                 complytime/org-infra's preflight validates the tag
@@ -31,6 +36,7 @@
 # can't move into a shared workflow without re-registering the publisher.
 
 name: release
+run-name: release ${{ inputs.tag }} ${{ inputs.nonce }}
 
 on:
   workflow_dispatch:
@@ -39,6 +45,11 @@ on:
         description: "Release tag; the package version is taken from it (e.g., v0.2.1)"
         required: true
         type: string
+      nonce:
+        description: "Optional; a dispatcher's random ID for this run, shown in the run name"
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
