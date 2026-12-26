@@ -168,10 +168,11 @@ it.
    no added or dropped sections. Do not copy the command's stderr
    diagnostics (such as the exit-1 violation notice) into the
    report.
-5. Remove the temporary snapshot file after the report is rendered.
-   Also remove it when the report command fails (exit 2) -- the
-   snapshot has served its purpose. If cleanup fails, log a warning
-   but do not fail.
+5. Leave the temporary snapshot file in place. The bash allowlist
+   permits no file-removal command (only analyze, report, and
+   rev-parse), so no cleanup step can run; the OS temp-directory
+   reaper owns the tempfile's removal, and an abandoned tempfile is
+   inert data, not a failure.
 6. Branch on the exit codes below to decide what to append after
    the skeleton.
 
@@ -450,9 +451,9 @@ full metric names in all tables.
    `mx-f-architecture-trend` uses, so the two writers never
    double-store the same commit.
 
-8. **Clean up**: Remove the temporary snapshot file after the
-   trending output is rendered. If cleanup fails, log a warning
-   but do not fail.
+8. **Clean up**: Leave the temporary snapshot file in place. The bash
+   allowlist permits no file-removal command, so the OS
+   temp-directory reaper owns the tempfile's removal.
 
 ### Output Format
 
