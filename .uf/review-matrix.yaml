@@ -25,6 +25,7 @@ advisor:
     - divisor-adversary
     - divisor-architect
     - divisor-curator
+    - divisor-entropy
     - divisor-guard
     - divisor-sre
     - divisor-gaze-testing
@@ -32,6 +33,7 @@ advisor:
     - divisor-adversary
     - divisor-architect
     - divisor-curator
+    - divisor-entropy
     - divisor-guard
     - divisor-sre
     - divisor-gaze-testing
@@ -39,6 +41,7 @@ advisor:
     - divisor-adversary
     - divisor-architect
     - divisor-curator
+    - divisor-entropy
     - divisor-guard
     - divisor-sre
     - divisor-gaze-testing
@@ -46,6 +49,7 @@ advisor:
     - divisor-adversary
     - divisor-architect
     - divisor-curator
+    - divisor-entropy
     - divisor-guard
     - divisor-sre
     - divisor-gaze-testing
