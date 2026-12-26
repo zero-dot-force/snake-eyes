@@ -164,29 +164,29 @@ In both branches, never create the root as a side effect: do not run `openspec i
    - REMOVED requirements gone — and where this sync retired a capability (removed its last requirement, leaving `## Requirements` empty), its main spec deleted rather than left empty.
    - RENAMED requirements present under the new name and absent under the old one
 
-   If the sync failed, or any capability does not match, report what differs and stop — do not archive. Nothing has moved and `changeRoot` is intact, so the user can fix the mismatch or re-run the sync and start the archive again.
+    If the sync failed, or any capability does not match, report what differs and stop — do not archive. Nothing has moved and `changeRoot` is intact, so the user can fix the mismatch or re-run the sync and start the archive again.
 
 4a. **Commit and push all changes**
 
-    Before archiving, ensure all work is committed:
+   Before archiving, ensure all work is committed:
 
-    1. Run `git status --short` to check for uncommitted
-       changes.
-    2. If uncommitted changes exist:
-       - Stage the change directory and implementation
-         files explicitly:
-         `git add openspec/changes/<name>/ .opencode/`
-         and any other modified files shown by
-         `git status --short`
-       - Commit with a descriptive message:
-         `git commit -m "feat(<name>): complete implementation"`
-       - Push to remote: `git push`
-    3. Verify the working tree is clean after push.
+   1. Run `git status --short` to check for uncommitted
+      changes.
+   2. If uncommitted changes exist:
+      - Stage the change directory and implementation
+        files explicitly:
+        `git add openspec/changes/<name>/ .opencode/`
+        and any other modified files shown by
+        `git status --short`
+      - Commit with a descriptive message:
+        `git commit -m "feat(<name>): complete implementation"`
+      - Push to remote: `git push`
+   3. Verify the working tree is clean after push.
 
-    **CRITICAL**: Do NOT move to the archive step with
-    uncommitted changes. All work must be committed and
-    pushed before the change directory is moved to the
-    archive.
+   **CRITICAL**: Do NOT move to the archive step with
+   uncommitted changes. All work must be committed and
+   pushed before the change directory is moved to the
+   archive.
 
 5. **Perform the archive**
 
@@ -201,20 +201,20 @@ In both branches, never create the root as a side effect: do not run `openspec i
    - If yes: Fail with error, suggest renaming existing archive or using different date
    - If no: Move `changeRoot` to the archive directory
 
-   ```bash
-   mv "<changeRoot>" "<planningHome.changesDir>/archive/<target-name>"
-   ```
+    ```bash
+    mv "<changeRoot>" "<planningHome.changesDir>/archive/<target-name>"
+    ```
 
 5a. **Return to main branch**
 
-    After the archive move completes:
-    ```bash
-    git checkout main
-    ```
+   After the archive move completes:
+   ```bash
+   git checkout main
+   ```
 
-    The `opsx/<name>` branch still exists locally. Note in the
-    summary that the developer can delete it manually with
-    `git branch -d opsx/<name>` if desired.
+   The `opsx/<name>` branch still exists locally. Note in the
+   summary that the developer can delete it manually with
+   `git branch -d opsx/<name>` if desired.
 
 6. **Display summary**
 
