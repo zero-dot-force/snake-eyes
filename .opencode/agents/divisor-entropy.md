@@ -82,11 +82,15 @@ The base ref is overridable, so it is untrusted input. Validate it in exactly
 this order before it is ever interpolated into a command:
 
 1. **Regex gate FIRST.** Reject any base ref that does not match
-   `^[A-Za-z0-9._/-]+$`. This is the PRIMARY metacharacter defense and is applied
+   `^[A-Za-z0-9./][A-Za-z0-9._/-]*$`. The FIRST character must be
+   alphanumeric, `.`, or `/` — a leading `-` (e.g. `--upload-pack`) would
+   be parsed as an option by `git fetch origin <ref>`, which accepts no
+   `--end-of-options` terminator and for which this regex is the
+   load-bearing guard. This is the PRIMARY metacharacter defense and is applied
    before the ref reaches ANY command. It rejects spaces, `;`, `&&`, `||`, `|`,
-   `$(...)`, backticks, redirection, and `=`, so a ref can neither smuggle shell
-   metacharacters nor form a dangerous option (which would require `=` or a
-   space).
+   `$(...)`, backticks, redirection, and `=`, so a ref can neither smuggle
+   shell metacharacters nor form an option — the first-character rule
+   already blocks the leading `-` that option injection needs.
 2. **`git check-ref-format` THEN.** Run `git check-ref-format "<ref>"` for
    ref-semantic validation. This rejects `..`, `@{`, a leading `-`, and a
    trailing `.lock` — cases the regex alone permits (the regex allows `.` and
@@ -105,18 +109,22 @@ this order before it is ever interpolated into a command:
    ordered ref-validation steps above on it first.
 2. **Fetch only if needed, only after the regex.** In a shallow CI clone the
    merge-base may be unavailable. If the base ref must be fetched, run
-   `git fetch origin <ref>` ONLY after the `^[A-Za-z0-9._/-]+$` regex has
-   validated it. `git fetch` accepts no `--end-of-options` terminator, so for
-   this command the regex is the load-bearing pre-fetch guard.
+   `git fetch origin <ref>` ONLY after the `^[A-Za-z0-9./][A-Za-z0-9._/-]*$`
+   regex has validated it. `git fetch` accepts no `--end-of-options`
+   terminator, so for this command the regex is the load-bearing pre-fetch
+   guard.
 3. **Create an isolated worktree.** Run `git worktree prune` first to clear any
    stale entries, then `git worktree add` the resolved base SHA into a UNIQUE
    temp directory OUTSIDE the repo tree (e.g. under the system temp dir), so the
    PR working tree and index are never mutated and no tool scanning the repo
    picks up the worktree as part of the module.
 4. **Analyze both refs with the SAME binary.** Run
-   `vibe-check analyze --output <base.json>` in the base worktree and
-   `vibe-check analyze --output <pr.json>` on the PR checkout, each with a
-   bounded `--timeout`. Use `vibe-check` — NOT `gaze` or `goda` — and use the
+   `vibe-check analyze --output <base.json> <base-worktree>` in the base
+   worktree and `vibe-check analyze --output <pr.json> .` on the PR
+   checkout, each with a bounded `--timeout`. Every analyze invocation
+   passes its directory explicitly — never rely on the cwd fallback,
+   which inside the PR checkout measures the PR side twice. Use
+   `vibe-check` — NOT `gaze` or `goda` — and use the
    `--output` flag to materialize each JSON graph to a file (the allowlist
    forbids shell redirection). Using the same binary for both makes the delta
    reflect source changes, not tool-version changes.

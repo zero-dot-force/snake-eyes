@@ -102,7 +102,9 @@ directories and fail path validation with exit code 2. Never pass a
 package pattern. Before passing the directory to
 `vibe-check analyze`, validate it:
 
-- It must match the safe character set: `^[A-Za-z0-9./_-]+$`
+- It must match the safe character set: `^[A-Za-z0-9./][A-Za-z0-9./_-]*$`
+  (the first character must be alphanumeric, `.`, or `/` — a leading
+  dash could be parsed as an option)
 - It must not contain `...` (the package-pattern wildcard)
 
 If the argument contains shell metacharacters, spaces, or `...`,
