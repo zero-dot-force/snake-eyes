@@ -32,4 +32,8 @@ updates:
         patterns: ["jflowers/ship*"]
       actions:
         patterns: ["*"]
+        # vibe-check bumps stay standalone so both gate pins move
+        # together (tracked in #86); grouped PR titles are generic, so
+        # the exclusion is what keeps a bump out of the group.
+        exclude-patterns: ["zero-dot-force/vibe-check*"]
         update-types: [minor, patch]

@@ -3,6 +3,18 @@
 # Edit freely to uncomment tighten-only thresholds, bump the pinned release,
 # or adjust `branches:` when your default branch is not `main`.
 # Docs: https://github.com/zero-dot-force/vibe-check#ci-integration
+#
+# Failure posture: this gate is advisory, never a merge gate. A red check
+# icon means the workflow itself failed (toolchain, pin, or network), not
+# a structural verdict — the job comment below explains why the check
+# cannot fail a PR (Python partial graphs downgrade to COMMENT). The
+# structural gate is intentionally not a required check.
+#
+# External chain, in order: the pinned workflow SHA below, the pinned
+# v0.5.0 release binary (checksum-verified by the callee), ripwire 0.7.0
+# built from source on the runner — forced by mis-stamped Linux release
+# binaries (redhat-et/ripwire#1110; drop this link once a stamped release
+# ships) — and the ubuntu-latest toolchain.
 name: vibe-check structural gate
 on:
   pull_request:
@@ -18,7 +30,11 @@ jobs:
     # `with: version:` carries the release tag — see README "### Version pinning".
     # The workflow pin is ahead of v0.5.0: it is the merge of
     # zero-dot-force/vibe-check#211, which teaches the reusable gate Python.
-    # Move both pins to the next release once it includes that change.
+    # Move both pins to the next release once it includes that change
+    # (tracked in #86). Until then the vibe-check pin is excluded from
+    # dependabot's grouped updates (.github/dependabot.yml) and from
+    # dependabot-automerge (.github/workflows/dependabot-automerge.yml),
+    # so a standalone bump waits for a person instead of auto-merging.
     #
     # For Python the gate reports but never fails a PR: ripwire graphs are
     # always partial, and `diff --gate` downgrades a partial result to COMMENT.
