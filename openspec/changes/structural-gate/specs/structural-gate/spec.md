@@ -20,7 +20,7 @@ The gate's two pins — the `uses:` workflow SHA and the `with: version:` releas
 
 ### Requirement: The gate never fails a pull request
 
-The gate SHALL be advisory: for Python the ripwire graph is always partial and `diff --gate` SHALL downgrade a partial result to COMMENT, so structural findings arrive as a PR comment. The check SHALL NOT fail a pull request, and a red icon SHALL mean a workflow/infrastructure failure (pin mismatch, missing toolchain, timeout), never a structural verdict. The gate SHALL NOT be a required check.
+The gate SHALL be advisory: for Python the ripwire graph is always partial and `diff --gate` SHALL downgrade a partial result to COMMENT, so structural findings arrive as a PR comment. The check SHALL NOT fail a pull request, and a red icon SHALL mean a workflow/infrastructure failure (pin mismatch, missing toolchain, timeout), never a structural verdict. The gate SHALL NOT be a required check. The partial-to-COMMENT downgrade this requirement relies on is callee-owned and callee-tested at the pinned release: in `cmd/vibe-check/diff_test.go` at `v0.5.0` (SHA `47eea611`), `TestRunDiff_JSONScenarios` case `partial_build_unreliable` expects a partial build with a load-error warning to yield verdict COMMENT, `TestRunDiff_PartialBuildSuppressesAddedRemoved` expects `metrics.VerdictComment`, and `TestRunDiff_PartialBuildTableAnnotation` expects the rendered table to carry `partial build`, `measurement unreliable`, and `Verdict: COMMENT`. Reading a red icon as toolchain drift cites these fixtures as the verification evidence; when the pin pair moves (tracked in #86), the fixtures are re-checked at the new release.
 
 #### Scenario: Python partial result
 

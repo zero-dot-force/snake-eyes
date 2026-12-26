@@ -41,5 +41,5 @@ None.
 - **Protocol Fidelity — PASS.** No JSON-RPC method, request, or response is touched; the gate is CI/operations surface outside the analyzer protocol.
 - **Detection Accuracy — PASS.** No detection logic changes; the gate adds an advisory design-quality signal and does not alter effect detection.
 - **Python-Native Analysis — PASS.** No snake-eyes analysis code changes; the gate observes the tree with the pinned vibe-check/ripwire toolchain rather than altering how Python is analyzed.
-- **Testability — PASS.** The gate contract is documented as testable requirements in `specs/structural-gate/spec.md`; its verification story is `actionlint`-style workflow validation plus observing the check's posted comment on pull requests, not Python coverage.
+- **Testability — PASS.** The gate contract is documented as testable requirements in `openspec/changes/structural-gate/specs/structural-gate/spec.md`; its verification story is `actionlint`-style workflow validation plus observing the check's posted comment on pull requests, not Python coverage.
 - **Analysis Safety — PASS.** No analyzed-code path changes in the analyzer; the gate runs pinned tooling (the `v0.5.0` release binary with checksums, source-built ripwire 0.7.0) with `permissions: contents: read`, and the open trust questions (fork PRs) are tracked as follow-up issues rather than silently assumed.
