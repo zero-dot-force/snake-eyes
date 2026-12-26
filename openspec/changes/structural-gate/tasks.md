@@ -17,6 +17,8 @@
 - [x] 2.2 Reference the paired-pin tracking issue (#86) beside the two pins
 - [x] 2.3 Exclude `zero-dot-force/vibe-check` from dependabot's actions group and guard dependabot-automerge against standalone vibe-check bumps so the pin pair never advances alone
 - [x] 2.4 Adapt the scaffolded tooling from Go host assumptions to this Python repository: module-path resolution from `pyproject.toml`, thresholds stated inline (no `metrics/verdict.go` citation), release-binary install guidance, `go/packages`/cgo scoped to Go language mode, and `.` (directory) instead of `./...` (package pattern) in every `vibe-check analyze` invocation
+- [x] 2.5 Header: say the report is in the run's job summary (the gate posts no PR comment), state the per-PR ripwire build cost, record why fork PRs are accepted, cite CI-020, and name vibe-check's README for "Version pinning"
+- [x] 2.6 Describe the advisory gate and `/vibe-check` in `AGENTS.md`
 
 ## 3. Spec backfill
 

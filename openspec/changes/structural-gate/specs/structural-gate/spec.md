@@ -7,7 +7,7 @@ The repository SHALL run a vibe-check structural-gate workflow on pull requests 
 #### Scenario: Pull request to main
 
 - **WHEN** a pull request targeting `main` is opened or updated
-- **THEN** the structural gate runs, posts its analysis as a PR comment, and concludes without failing the pull request
+- **THEN** the structural gate runs, writes its analysis to the run's job summary, and concludes without failing the pull request
 
 ### Requirement: Pin pair advances together
 
@@ -20,17 +20,17 @@ The gate's two pins — the `uses:` workflow SHA and the `with: version:` releas
 
 ### Requirement: The gate never fails a pull request
 
-The gate SHALL be advisory: for Python the ripwire graph is always partial and `diff --gate` SHALL downgrade a partial result to COMMENT, so structural findings arrive as a PR comment. The check SHALL NOT fail a pull request, and a red icon SHALL mean a workflow/infrastructure failure (pin mismatch, missing toolchain, timeout), never a structural verdict. The gate SHALL NOT be a required check. The partial-to-COMMENT downgrade this requirement relies on is callee-owned and callee-tested at the pinned release: in `cmd/vibe-check/diff_test.go` at `v0.5.0` (SHA `47eea611`), `TestRunDiff_JSONScenarios` case `partial_build_unreliable` expects a partial build with a load-error warning to yield verdict COMMENT, `TestRunDiff_PartialBuildSuppressesAddedRemoved` expects `metrics.VerdictComment`, and `TestRunDiff_PartialBuildTableAnnotation` expects the rendered table to carry `partial build`, `measurement unreliable`, and `Verdict: COMMENT`. Reading a red icon as toolchain drift cites these fixtures as the verification evidence; when the pin pair moves (tracked in #86), the fixtures are re-checked at the new release.
+The gate SHALL be advisory: for Python the ripwire graph is always partial and `diff --gate` SHALL downgrade a partial result to COMMENT, so structural findings arrive in the run's job summary (the gate has `contents: read` only and posts no PR comment). The check SHALL NOT fail a pull request, and a red icon SHALL mean a workflow/infrastructure failure (pin mismatch, missing toolchain, timeout), never a structural verdict. The gate SHALL NOT be a required check. The partial-to-COMMENT downgrade this requirement relies on is callee-owned and callee-tested at the pinned release: in `cmd/vibe-check/diff_test.go` at the pinned workflow commit `47eea611` (and at the `v0.5.0` binary's tag), `TestRunDiff_JSONScenarios` case `partial_build_unreliable` expects a partial build with a load-error warning to yield verdict COMMENT, `TestRunDiff_PartialBuildSuppressesAddedRemoved` expects `metrics.VerdictComment`, and `TestRunDiff_PartialBuildTableAnnotation` expects the rendered table to carry `partial build`, `measurement unreliable`, and `Verdict: COMMENT`. Reading a red icon as toolchain drift cites these fixtures as the verification evidence; when the pin pair moves (tracked in #86), the fixtures are re-checked at the new release.
 
 #### Scenario: Python partial result
 
 - **WHEN** the gate analyzes this Python repository and the ripwire graph is partial
-- **THEN** `diff --gate` downgrades the result to COMMENT and the analysis is posted as a PR comment
+- **THEN** `diff --gate` downgrades the result to COMMENT and the analysis is written to the run's job summary
 
 #### Scenario: Red check icon
 
 - **WHEN** the check displays a red icon
-- **THEN** it signals a workflow/infrastructure failure (pin mismatch, missing toolchain, timeout), never a structural verdict, and the analysis is read from the posted comment
+- **THEN** it signals a workflow/infrastructure failure (pin mismatch, missing toolchain, timeout), never a structural verdict, and the analysis is read from the run's job summary
 
 ### Requirement: Vibe-check tooling matches the repository
 

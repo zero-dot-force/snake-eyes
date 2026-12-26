@@ -118,7 +118,7 @@ snake-eyes/
 │       └── pipeline.py      # run_test_mapping orchestration (test_mapping method)
 ├── docs/                    # effect-disposition.md (surface × visibility disposition table)
 ├── tests/
-├── .github/workflows/       # CI: ruff, mypy, pytest gates
+├── .github/workflows/       # CI: ruff, mypy, pytest gates; vibe-check structural gate (advisory)
 ├── pyproject.toml
 ├── uv.lock
 ├── README.md
@@ -164,6 +164,16 @@ uv run snake-eyes --stdio
 - `--fail-under=95` (per-module) -- `signals/visibility.py` and `signals/adapter.py` combined statement+branch coverage
 - `ruff format --check` -- formatting must pass, not auto-fix
 - `uv sync --locked` -- lockfile integrity
+
+**Structural gate (advisory)**: `.github/workflows/vibe-check-structural-gate.yaml`
+runs vibe-check's reusable structural gate on every PR. For Python it writes
+a coupling, cohesion and cycle report to the run's job summary but never
+fails a PR (ripwire graphs are partial, so the verdict is always COMMENT),
+and it is not a required check. A red run means the gate broke, not the PR;
+the workflow header lists what it depends on. Locally, `/vibe-check` runs
+the same analysis (it needs `vibe-check` and ripwire 0.7.0 on PATH), and
+`divisor-entropy` joins the review council. Its verdict is COMMENT for the
+same reason, until vibe-check measures Python graphs in full.
 
 ## Core Mission
 

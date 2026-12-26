@@ -4,6 +4,10 @@
 # or adjust `branches:` when your default branch is not `main`.
 # Docs: https://github.com/zero-dot-force/vibe-check#ci-integration
 #
+# Report: the analysis is in the run's job summary (Actions -> the run ->
+# "Structural Gate" -> Summary). The gate has `contents: read` only and
+# posts no PR comment.
+#
 # Failure posture: this gate is advisory, never a merge gate. A red check
 # icon means the workflow itself failed (toolchain, pin, or network), not
 # a structural verdict — the job comment below explains why the check
@@ -15,6 +19,15 @@
 # built from source on the runner — forced by mis-stamped Linux release
 # binaries (redhat-et/ripwire#1110; drop this link once a stamped release
 # ships) — and the ubuntu-latest toolchain.
+#
+# Cost: GitHub's cache is scoped to the branch that saved it and this
+# workflow runs only on pull_request, so each new PR builds ripwire once
+# (about 4.5 minutes); later pushes to the same PR restore it.
+#
+# Fork PRs run the gate. For Python that is accepted: vibe-check runs only
+# the pinned ripwire binary and its own parser over the source, never this
+# repository's interpreter, package manager or build tooling, with a
+# read-only token, no secrets and no persisted checkout credentials.
 name: vibe-check structural gate
 on:
   pull_request:
@@ -23,11 +36,12 @@ concurrency:
   group: vibe-check-structural-gate-${{ github.ref }}
   cancel-in-progress: true
 permissions:
-  contents: read          # exactly the callee's declared scope (CI-021)
+  contents: read          # exactly the callee's declared scope (CI-020)
 jobs:
   structural-gate:
     # Two pins: `uses:` carries a vibe-check commit SHA (immutable);
-    # `with: version:` carries the release tag — see README "### Version pinning".
+    # `with: version:` carries the release tag — see "### Version pinning" in
+    # vibe-check's README (github.com/zero-dot-force/vibe-check).
     # The workflow pin is ahead of v0.5.0: it is the merge of
     # zero-dot-force/vibe-check#211, which teaches the reusable gate Python.
     # Move both pins to the next release once it includes that change

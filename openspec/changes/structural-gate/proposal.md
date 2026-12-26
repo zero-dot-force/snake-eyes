@@ -2,7 +2,7 @@
 
 PR #84 added the vibe-check structural gate — a reusable-workflow PR check, the `vibe-check init` scaffolded tooling files, and divisor-entropy's registration in the review matrix — a +1,550-line configuration and governance change without a preceding spec artifact. The constitution's Spec-First Development mandate covers configuration changes, and its exemption list is closed (constitution amendments, typo corrections, comment-only changes, single-line formatting); a CI gate plus tooling and matrix registration qualifies for none of them. The review council flagged the gap as CRITICAL.
 
-The underlying need is structural visibility: the repo's CI gates (ruff, mypy, pytest) cover correctness and coverage, but nothing watches design quality — coupling, instability, distance, LCOM — over time. The vibe-check gate adds that signal as an advisory PR comment, and the scaffolded tooling (`/vibe-check`, the reporter, the trend analyst) makes the same snapshots usable in review sessions.
+The underlying need is structural visibility: the repo's CI gates (ruff, mypy, pytest) cover correctness and coverage, but nothing watches design quality — coupling, instability, distance, LCOM — over time. The vibe-check gate adds that signal as an advisory report in each PR run's job summary, and the scaffolded tooling (`/vibe-check`, the reporter, the trend analyst) makes the same snapshots usable in review sessions.
 
 This change is the requested backfill: a minimal OpenSpec change recording the structural-gate contract — the pinned two-pin invocation, the advisory failure posture, the paired-pin maintenance rule, and the tooling's Python adaptation — so the gate has the reviewable record the constitution requires.
 
@@ -41,5 +41,5 @@ None.
 - **Protocol Fidelity — PASS.** No JSON-RPC method, request, or response is touched; the gate is CI/operations surface outside the analyzer protocol.
 - **Detection Accuracy — PASS.** No detection logic changes; the gate adds an advisory design-quality signal and does not alter effect detection.
 - **Python-Native Analysis — PASS.** No snake-eyes analysis code changes; the gate observes the tree with the pinned vibe-check/ripwire toolchain rather than altering how Python is analyzed.
-- **Testability — PASS.** The gate contract is documented as testable requirements in `openspec/changes/structural-gate/specs/structural-gate/spec.md`; its verification story is `actionlint`-style workflow validation plus observing the check's posted comment on pull requests, not Python coverage.
+- **Testability — PASS.** The gate contract is documented as testable requirements in `openspec/changes/structural-gate/specs/structural-gate/spec.md`; its verification story is `actionlint`-style workflow validation plus reading the report in the check's job summary on pull requests, not Python coverage.
 - **Analysis Safety — PASS.** No analyzed-code path changes in the analyzer; the gate runs pinned tooling (the `v0.5.0` release binary with checksums, source-built ripwire 0.7.0) with `permissions: contents: read`, and the open trust questions (fork PRs) are tracked as follow-up issues rather than silently assumed.
