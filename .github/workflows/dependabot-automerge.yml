@@ -11,6 +11,13 @@ permissions: {}
 
 jobs:
   automerge:
+    # A standalone vibe-check bump (kept out of dependabot groups in
+    # .github/dependabot.yml) must wait for a person: the structural
+    # gate's pins move together or not at all (tracked in #86), so an
+    # auto-merged `uses:` bump would land a pin pair nobody validated.
+    if: >-
+      !(github.event.pull_request.user.login == 'dependabot[bot]' &&
+        contains(github.event.pull_request.head.ref, 'vibe-check'))
     uses: jflowers/ship/.github/workflows/deps-automerge.yml@89679f740f9a24b84eeb70d28ccefec616313f01 # v0.13.0
     permissions:
       contents: write
