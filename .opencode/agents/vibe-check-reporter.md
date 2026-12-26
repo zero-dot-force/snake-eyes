@@ -324,8 +324,8 @@ full metric names in all tables.
 
 ### Steps
 
-1. **Check Dewey availability**: Verify `dewey_semantic_search` and
-   `dewey_store_learning` tools are available.
+1. **Check Dewey availability**: Verify `dewey_semantic_search`,
+   `dewey_get_page`, and `dewey_store_learning` tools are available.
 
    If Dewey is NOT available:
    > "Trending mode requires Dewey MCP tools for historical comparison.
@@ -333,19 +333,26 @@ full metric names in all tables.
    > mode instead, or configure Dewey for trending support."
    Stop here.
 
-2. **Run analysis**: Run `vibe-check analyze --output <tempfile>
-   <dir>` on the validated project directory (directory-only
-   invocation, per Mode Parsing). Read the JSON output from the
-   tempfile -- trending needs the raw per-package metrics, not the
-   rendered report. Keep the tempfile until the trending output is
-   rendered (step 8 removes it).
+2. **Run analysis**: Run `vibe-check analyze --store --output
+   <tempfile> <dir>` on the validated project directory
+   (directory-only invocation, per Mode Parsing). The `--store` flag
+   enriches the provenance envelope with `commitSHA` and `branch` --
+   without it those fields are omitted from the stored snapshot and
+   the step-7 dedup key can never match. Read the JSON output from
+   the tempfile -- trending needs the raw per-package metrics, not
+   the rendered report. Keep the tempfile until the trending output
+   is rendered (see step 8).
 
 3. **Retrieve all snapshots**: Call `dewey_semantic_search` with
    query `vibe-check-snapshot <module-path>` (where `<module-path>` is
    the project name from `pyproject.toml`, or the directory name as
-   fallback). Filter results to those whose content contains the
-   current module path. Parse ISO 8601 timestamps from each result's
-   content. Order chronologically (oldest first).
+   fallback). Search results are cosine-ranked snippets, not full
+   snapshots: for each result whose content contains the current
+   module path, call `dewey_get_page` to retrieve the full stored
+   snapshot (the complete ModuleGraph JSON) -- step 5 compares full
+   per-package metrics, which snippets do not carry. Parse ISO 8601
+   timestamps from each retrieved snapshot's content. Order
+   chronologically (oldest first).
 
    If no previous snapshot exists:
    > "No historical data found. This analysis will be stored as the
@@ -364,7 +371,13 @@ full metric names in all tables.
 
    **If ≥2 snapshots exist** (multi-snapshot time-series path):
    Delegate time-series analysis to the `mx-f-architecture-trend`
-   agent. Invoke it with mode `trend-report` and the module path.
+   agent, invoking it with the bare mode keyword `trend-report`. Its
+   mode parser accepts only `snapshot-store`, `trend-report`, and
+   `retention-enforce`, and it resolves the module path itself from
+   `pyproject.toml` and analyzes `.` -- pass no extra arguments.
+   Scope note: a user-supplied directory (e.g., `/vibe-check trending
+   ./src/snake_eyes`) scopes only the step-2 snapshot this flow
+   stores; the trend agent's own analysis is repository-root scoped.
    The trend agent will:
    - Retrieve all historical snapshots for the module
    - Compute linear regression trends over 7-day, 30-day, and 90-day
@@ -408,7 +421,9 @@ full metric names in all tables.
 
 7. **Store new snapshot**: Call `dewey_store_learning` with:
    - `tag`: `vibe-check-snapshot`
-   - `category`: `metric-snapshot`
+   - `category`: `context` (a documented `dewey_store_learning`
+     category; `metric-snapshot` is outside the tool's enum and the
+     store call would fail)
    - `information`: The full ModuleGraph JSON — the entire content of
      the step-2 tempfile, unchanged. This is the same format
      `mx-f-architecture-trend`'s snapshot-store mode writes and its
@@ -424,9 +439,16 @@ full metric names in all tables.
    ```
    dewey_semantic_search({ query: "vibe-check-snapshot <module-path> <commitSHA>" })
    ```
-   If a matching snapshot already exists, skip storage. This is the
-   same deduplication key `mx-f-architecture-trend` uses, so the two
-   writers never double-store the same commit.
+   Semantic search is cosine-ranked and approximate -- a hit is not
+   identity. For each search result, call `dewey_get_page`, parse the
+   stored snapshot's `provenance.input.modulePath` and
+   `provenance.input.commitSHA`, and skip storage only when BOTH
+   exactly equal the current snapshot's values; otherwise store. A
+   near-match (adjacent SHA, sibling module) must not silently skip a
+   snapshot that was never stored, and a recall miss must not
+   double-store. This is the same parse-and-compare deduplication
+   `mx-f-architecture-trend` uses, so the two writers never
+   double-store the same commit.
 
 8. **Clean up**: Remove the temporary snapshot file after the
    trending output is rendered. If cleanup fails, log a warning

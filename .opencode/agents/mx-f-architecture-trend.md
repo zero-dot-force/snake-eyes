@@ -82,8 +82,9 @@ This mode captures the current architectural state and persists it to Dewey.
 
 ### Steps
 
-1. **Check Dewey availability**: Verify `dewey_store_learning` and
-   `dewey_semantic_search` tools are available. If not, report:
+1. **Check Dewey availability**: Verify `dewey_store_learning`,
+   `dewey_semantic_search`, and `dewey_get_page` tools are available. If
+   not, report:
    > "Snapshot storage requires Dewey MCP tools. Dewey is not available in this
    > session. Please configure Dewey and retry."
    Stop here.
@@ -93,8 +94,12 @@ This mode captures the current architectural state and persists it to Dewey.
    vibe-check analyze --store --output /tmp/vibe-check-snapshot-<timestamp>.json .
    ```
    The `--store` flag enriches the ModuleGraph JSON output with snapshot
-   metadata fields in the `provenance` envelope: `commitSHA`, `branch`, and
-   `modulePath`.
+   metadata in the `provenance` envelope: `commitSHA` and `branch` -- the
+   only fields `--store` adds. The adapter always emits
+   `provenance.input.modulePath` (resolved from pyproject.toml, falling
+   back to the directory name), and the CLI always emits `producer`,
+   `version`, and `generatedAt`. Without `--store`, `commitSHA` and
+   `branch` are omitted from the JSON entirely.
 
 3. **Read and parse the JSON output**: Read the tempfile. Extract the
    `provenance` object fields:
@@ -114,6 +119,14 @@ This mode captures the current architectural state and persists it to Dewey.
    ```
    dewey_semantic_search({ query: "vibe-check-snapshot <modulePath> <commitSHA>" })
    ```
+   Semantic search is cosine-ranked and approximate -- a hit is not
+   identity. For each search result, call `dewey_get_page`, parse the
+   stored snapshot's `provenance.input.modulePath` and
+   `provenance.input.commitSHA`, and treat it as a match only when BOTH
+   exactly equal the current snapshot's values. Dewey performs no
+   storage-layer deduplication -- this parse-and-compare step owns it,
+   and it is the same check the reporter's trending flow uses, so the
+   two writers never double-store the same commit.
    If a matching snapshot already exists, report:
    > "Snapshot for commit `<commitSHA>` already exists in Dewey. Skipping
    > storage."
@@ -121,12 +134,11 @@ This mode captures the current architectural state and persists it to Dewey.
 
 6. **Store the snapshot**: Call `dewey_store_learning` with:
    - `tag`: `vibe-check-snapshot`
-   - `category`: `metric-snapshot`
+   - `category`: `context` (a documented `dewey_store_learning`
+     category; `metric-snapshot` is outside the tool's enum and the
+     store call would fail)
    - `information`: The full ModuleGraph JSON content (the entire output from
      `vibe-check analyze --store`)
-
-   The storage key is the combination of `modulePath` + `generatedAt` — Dewey
-   uses these for deduplication at the storage layer.
 
 7. **Clean up**: Delete the tempfile. If cleanup fails, log a warning but do
    not fail.
