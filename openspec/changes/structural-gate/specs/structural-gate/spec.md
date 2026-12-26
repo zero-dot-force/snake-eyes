@@ -1,0 +1,51 @@
+## ADDED Requirements
+
+### Requirement: Structural gate invocation
+
+The repository SHALL run a vibe-check structural-gate workflow on pull requests targeting `main`, invoking the reusable gate pinned by commit SHA — a merge including zero-dot-force/vibe-check#211 (Python support) — with the release binary pinned via `with: version:`. The workflow SHALL grant `permissions: contents: read` only, and its concurrency group SHALL cancel in-progress runs for the same ref.
+
+#### Scenario: Pull request to main
+
+- **WHEN** a pull request targeting `main` is opened or updated
+- **THEN** the structural gate runs, posts its analysis as a PR comment, and concludes without failing the pull request
+
+### Requirement: Pin pair advances together
+
+The gate's two pins — the `uses:` workflow SHA and the `with: version:` release tag — SHALL move together to the first vibe-check release that includes #211 (tracked in #86). Until they move, dependabot SHALL keep vibe-check bumps out of its grouped actions updates, and auto-merge SHALL skip standalone vibe-check bumps so the pair never advances alone.
+
+#### Scenario: Pin pair advances together
+
+- **WHEN** a vibe-check release including #211 ships and the `uses:` SHA is bumped
+- **THEN** the bump stays out of dependabot's grouped actions updates and out of auto-merge, so the `uses:` and `version:` pins advance together by a person, per #86
+
+### Requirement: The gate never fails a pull request
+
+The gate SHALL be advisory: for Python the ripwire graph is always partial and `diff --gate` SHALL downgrade a partial result to COMMENT, so structural findings arrive as a PR comment. The check SHALL NOT fail a pull request, and a red icon SHALL mean a workflow/infrastructure failure (pin mismatch, missing toolchain, timeout), never a structural verdict. The gate SHALL NOT be a required check.
+
+#### Scenario: Python partial result
+
+- **WHEN** the gate analyzes this Python repository and the ripwire graph is partial
+- **THEN** `diff --gate` downgrades the result to COMMENT and the analysis is posted as a PR comment
+
+#### Scenario: Red check icon
+
+- **WHEN** the check displays a red icon
+- **THEN** it signals a workflow/infrastructure failure (pin mismatch, missing toolchain, timeout), never a structural verdict, and the analysis is read from the posted comment
+
+### Requirement: Vibe-check tooling matches the repository
+
+The scaffolded vibe-check tooling (`/vibe-check` and its agents) SHALL describe this Python repository. Module paths SHALL resolve from `pyproject.toml` (directory name as fallback); gate thresholds SHALL be stated in the agent prompt, not cited from Go source files absent from this repository; install guidance SHALL point at the pinned release binary; `go/packages`/cgo claims SHALL be scoped to Go language mode.
+
+#### Scenario: Module-path resolution
+
+- **WHEN** an agent needs the module path for snapshot storage or retrieval
+- **THEN** it reads the project name from `pyproject.toml`, falling back to the directory name with a warning
+
+### Requirement: Analyze invocations pass a directory
+
+Every `vibe-check analyze` invocation in the tooling SHALL pass a directory path such as `.`, never a package pattern such as `./...`, which fails path validation with exit code 2.
+
+#### Scenario: Package pattern rejected
+
+- **WHEN** a `vibe-check analyze` invocation is composed
+- **THEN** it passes a directory path such as `.`; patterns such as `./...` fail path validation with exit code 2 and are never used
