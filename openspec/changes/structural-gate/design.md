@@ -15,7 +15,7 @@ PR #84 added the vibe-check structural gate: a caller workflow invoking a pinned
 
 - No threshold tightening: the tighten-only overrides stay commented; binding any is a future human decision.
 - No required-check enforcement and no branch-protection changes: the gate is intentionally advisory.
-- No fork-PR exclusion: whether to add a caller-side `if:` guard is tracked as a follow-up issue, not decided here.
+- No fork-PR exclusion: whether to add a caller-side `if:` guard is tracked in #87, not decided here.
 - No cache-seeding change: the per-PR cold build (~4.5 min) is accepted; seeding from the default branch is a follow-up issue.
 - No analyzer, protocol, or source changes.
 

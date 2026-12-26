@@ -28,6 +28,15 @@
 # the pinned ripwire binary and its own parser over the source, never this
 # repository's interpreter, package manager or build tooling, with a
 # read-only token, no secrets and no persisted checkout credentials.
+# Evidence, read from the source of vibe-check v0.5.0 (the binary
+# `version:` installs) and ripwire v0.7.0 (the release the callee builds).
+# vibe-check starts only two kinds of child process: ripwire
+# (internal/ripwireadapter/runner.go, sanitized env) and `git rev-parse`
+# (cmd/vibe-check/analyze.go). ripwire's own children are read-only git calls
+# with core.fsmonitor and filter drivers disabled (src/githarden.h). The
+# checkout's .git/config is written by actions/checkout, not taken from the
+# PR. This comes from reading the code; neither project has a test that
+# asserts it. Whether to add a fork guard anyway is still open in #87.
 name: vibe-check structural gate
 on:
   pull_request:
