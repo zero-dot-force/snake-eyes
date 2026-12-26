@@ -90,7 +90,7 @@ Parse the user's input (`$ARGUMENTS`) to determine the mode:
   the available modes: `summary`, `detailed`, `trending`
 
 The remaining argument after the mode keyword is the **project
-directory** to analyze (e.g., `.`, `./internal`, or an absolute
+directory** to analyze (e.g., `.`, `./src/snake_eyes`, or an absolute
 path). If no directory is provided, default to `.` (the current
 working directory, normally the repository root).
 
@@ -342,7 +342,8 @@ full metric names in all tables.
 
 3. **Retrieve all snapshots**: Call `dewey_semantic_search` with
    query `vibe-check-snapshot <module-path>` (where `<module-path>` is
-   from `go.mod`). Filter results to those whose content contains the
+   the project name from `pyproject.toml`, or the directory name as
+   fallback). Filter results to those whose content contains the
    current module path. Parse ISO 8601 timestamps from each result's
    content. Order chronologically (oldest first).
 
@@ -408,7 +409,7 @@ full metric names in all tables.
 7. **Store new snapshot**: Call `dewey_store_learning` with:
    - `tag`: `vibe-check-snapshot`
    - `information`: A compact summary containing:
-     - Module path (from `go.mod`)
+     - Module path (from `pyproject.toml`)
      - Commit SHA (from `git rev-parse HEAD`)
      - ISO 8601 timestamp
      - Per-package metrics (one line per package, ~50 bytes each):
@@ -505,8 +506,10 @@ When Dewey MCP tools are not available:
 ### Analysis Errors
 
 - **Binary not found**: "The `vibe-check` binary is not on PATH. Install
-  it with `go install github.com/zero-dot-force/vibe-check/cmd/vibe-check@latest`
-  or build it from source with `go build ./cmd/vibe-check`." Report
+  the pinned release binary from
+  https://github.com/zero-dot-force/vibe-check/releases (see the
+  vibe-check README, '### Version pinning'), or use `go install
+  github.com/zero-dot-force/vibe-check/cmd/vibe-check@latest`." Report
   the tooling failure and stop. Do NOT hand-render metric numbers or
   approximate a report from reading the code.
 - **Report command missing**: If `vibe-check` is on PATH but has no
@@ -514,7 +517,7 @@ When Dewey MCP tools are not available:
   suggest upgrading the binary. Do NOT hand-render the report
   skeleton.
 - **Timeout**: "Analysis timed out. Try analyzing a subdirectory
-  (e.g., `./internal` instead of the repository root) or increasing
+  (e.g., `./src/snake_eyes` instead of the repository root) or increasing
   the timeout with `--timeout`."
 - **Malformed JSON output**: "Analysis produced invalid output. Try
   running `vibe-check analyze <dir>` directly to see the raw output
