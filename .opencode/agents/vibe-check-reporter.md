@@ -408,17 +408,25 @@ full metric names in all tables.
 
 7. **Store new snapshot**: Call `dewey_store_learning` with:
    - `tag`: `vibe-check-snapshot`
-   - `information`: A compact summary containing:
-     - Module path (from `pyproject.toml`)
-     - Commit SHA (from `git rev-parse HEAD`)
-     - ISO 8601 timestamp
-     - Per-package metrics (one line per package, ~50 bytes each):
-       `<pkg>: I=<val> A=<val> D=<val> LCOM4=<val> Ca=<val> Ce=<val>`
-     - Total cycle count
+   - `category`: `metric-snapshot`
+   - `information`: The full ModuleGraph JSON — the entire content of
+     the step-2 tempfile, unchanged. This is the same format
+     `mx-f-architecture-trend`'s snapshot-store mode writes and its
+     trend reader parses (`provenance` object plus `modules` array,
+     carrying `modulePath`, `commitSHA`, `branch`, and `generatedAt`).
+     Do NOT reduce it to per-package summary lines: the trend agent's
+     reader skips anything that is not the full JSON as corrupted, and
+     `/vibe-check trending` would report "insufficient data" forever.
 
-   **Deduplication**: Before storing, check whether a snapshot for
-   the current commit SHA already exists (search Dewey for the SHA).
-   If one exists, skip storage.
+   **Deduplication**: Before storing, search Dewey for an existing
+   snapshot with the same module path (resolved in step 3) and commit
+   SHA (from `git rev-parse HEAD`):
+   ```
+   dewey_semantic_search({ query: "vibe-check-snapshot <module-path> <commitSHA>" })
+   ```
+   If a matching snapshot already exists, skip storage. This is the
+   same deduplication key `mx-f-architecture-trend` uses, so the two
+   writers never double-store the same commit.
 
 8. **Clean up**: Remove the temporary snapshot file after the
    trending output is rendered. If cleanup fails, log a warning
