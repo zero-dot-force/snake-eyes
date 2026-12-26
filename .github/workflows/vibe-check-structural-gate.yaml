@@ -61,7 +61,7 @@ jobs:
     #
     # For Python the gate reports but never fails a PR: ripwire graphs are
     # always partial, and `diff --gate` downgrades a partial result to COMMENT.
-    uses: zero-dot-force/vibe-check/.github/workflows/reusable_structural_gate.yml@47eea611f26bd6034c3cdb3af704d0ff32a552c5 # main after #211
+    uses: zero-dot-force/vibe-check/.github/workflows/reusable_structural_gate.yml@a20ff53645c037efb790f83daa8a62d94e9d39b6 # main after #211
     with:
       version: "v0.5.0"
       # TODO: tighten-only overrides — uncomment to tighten beyond the protected
