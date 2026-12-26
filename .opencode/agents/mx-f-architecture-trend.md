@@ -59,8 +59,8 @@ Before reporting, read:
 
 1. `AGENTS.md` — Project overview, architecture, and coding conventions
 2. `.specify/memory/constitution.md` — Constitution principles (if present)
-3. `metrics/verdict.go` — Entropy gate thresholds (for projected crossing
-   reference thresholds; drift alert thresholds are separate per D4)
+3. `pyproject.toml` — Project name (the module path key for snapshot
+   storage and retrieval; the directory name is the fallback)
 
 ---
 
@@ -90,7 +90,7 @@ This mode captures the current architectural state and persists it to Dewey.
 
 2. **Run analysis with --store**: Execute:
    ```bash
-   vibe-check analyze --store --output /tmp/vibe-check-snapshot-<timestamp>.json ./...
+   vibe-check analyze --store --output /tmp/vibe-check-snapshot-<timestamp>.json .
    ```
    The `--store` flag enriches the ModuleGraph JSON output with snapshot
    metadata fields in the `provenance` envelope: `commitSHA`, `branch`, and
@@ -98,14 +98,14 @@ This mode captures the current architectural state and persists it to Dewey.
 
 3. **Read and parse the JSON output**: Read the tempfile. Extract the
    `provenance` object fields:
-   - `modulePath` (string, non-empty Go module path)
+   - `modulePath` (string, non-empty module path)
    - `generatedAt` (ISO 8601 timestamp)
    - `commitSHA` (string, 0 or 40 hex chars)
    - `branch` (string)
    - `producer`, `version`
 
 4. **Validate snapshot integrity**: Verify that the JSON output is valid
-   ModuleGraph per the schema. If `modulePath` is empty (missing `go.mod`),
+   ModuleGraph per the schema. If `modulePath` is empty (no project manifest),
    emit a warning but proceed — the snapshot is still useful for the module
    path resolved from the working directory.
 
@@ -160,9 +160,10 @@ When retrieving snapshots for trend analysis or retention enforcement:
 
 ### Steps
 
-1. **Resolve module path**: Read `go.mod` in the project root to determine the
-   Go module path. If `go.mod` is not found, use the directory name as a
-   fallback and emit a warning.
+1. **Resolve module path**: Read the project name from `pyproject.toml` in
+   the project root (`[project] name`) to determine the module path. If
+   `pyproject.toml` is not found (or names no project), use the directory
+   name as a fallback and emit a warning.
 
 2. **Search Dewey for snapshots**: Call `dewey_semantic_search` with a query
    that includes the module path:
@@ -250,8 +251,8 @@ For each window (7-day, 30-day, 90-day):
 | Distance    | ≥ 0.01                      |
 | LCOM4       | ≥ 0.5                       |
 
-These are **drift detection thresholds** (per D4), separate from the entropy
-gate thresholds in `metrics/verdict.go` (ΔInstability ≥ 0.15, ΔDistance ≥ 0.20,
+These are **drift detection thresholds** (per D4), separate from the
+vibe-check entropy gate thresholds (ΔInstability ≥ 0.15, ΔDistance ≥ 0.20,
 ΔLCOM ≥ 2). Drift is cumulative and lower-magnitude than a single-commit
 regression.
 
@@ -289,8 +290,8 @@ the next 30 days, compute the estimated crossing date:
 daysUntilCrossing = (threshold - currentValue) / slope
 ```
 
-Standard thresholds (from `metrics/verdict.go` entropy gates, used as reference
-points for projection):
+Standard thresholds (vibe-check entropy gates, used as reference points for
+projection):
 - Instability > 0.75
 - Distance > 0.7
 - LCOM4 > 5
@@ -303,8 +304,8 @@ days, do not report a projected crossing.
 
 ## Drift Alert Logic
 
-Drift alerts use their own threshold bands (per D4), separate from the entropy
-gate thresholds in `metrics/verdict.go`.
+Drift alerts use their own threshold bands (per D4), separate from the
+vibe-check entropy gate thresholds.
 
 ### Configurable Parameters
 
@@ -502,7 +503,7 @@ report.
 
 2. **Run current analysis**: Execute:
    ```bash
-   vibe-check analyze --output /tmp/vibe-check-current-<timestamp>.json ./...
+   vibe-check analyze --output /tmp/vibe-check-current-<timestamp>.json .
    ```
    Read and parse the JSON output for current metric values.
 
@@ -630,9 +631,10 @@ The bash allowlist is intentionally minimal: only `vibe-check analyze --store *`
 - Do NOT fetch external URLs. The `webfetch` permission is denied.
 - Do NOT modify drift alert thresholds (N, M) in the Go binary or ModuleGraph
   schema. These are agent-prompt-configurable only (per D4).
-- The `vibe-check analyze` command loads the target module with `go/packages`
-  type-checking, which executes the target's build tooling. Only run analysis
-  on trusted code.
+- In Go language mode, `vibe-check analyze` loads the target module with
+  `go/packages` type-checking, which executes the target's build tooling.
+  This repository analyzes Python, which `go/packages` never loads, but the
+  discipline stands: only run analysis on trusted code.
 
 ---
 

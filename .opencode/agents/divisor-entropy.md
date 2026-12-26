@@ -241,10 +241,12 @@ worktree.
 
 ## Security / Operating Constraints
 
-`vibe-check analyze` loads the target module with `go/packages` type-checking,
-which **executes the target's own build tooling** — compilation and any cgo — to
-resolve types. Analyzing a ref therefore runs code from that ref on the host: a
-residual **code-execution surface**.
+In **Go language mode**, `vibe-check analyze` loads the target module with
+`go/packages` type-checking, which **executes the target's own build tooling** —
+compilation and any cgo — to resolve types. Analyzing a Go ref therefore runs
+code from that ref on the host: a residual **code-execution surface**. (This
+repository analyzes Python, which `go/packages` never loads; the trust
+discipline below applies regardless of language mode.)
 
 `GOTOOLCHAIN=local` (forced by the `vibe-check analyze` binary inside its
 sanitized subprocess environment) does **NOT** close this surface. It closes only
