@@ -90,7 +90,7 @@ Parse the user's input (`$ARGUMENTS`) to determine the mode:
   the available modes: `summary`, `detailed`, `trending`
 
 The remaining argument after the mode keyword is the **project
-directory** to analyze (e.g., `.`, `./internal`, or an absolute
+directory** to analyze (e.g., `.`, `./src/snake_eyes`, or an absolute
 path). If no directory is provided, default to `.` (the current
 working directory, normally the repository root).
 
@@ -111,7 +111,7 @@ package pattern. Before passing the directory to
 If the argument contains shell metacharacters, spaces, or `...`, or
 begins with `-`, reject it with a clear error message:
 
-> "analyze accepts a project directory (e.g., `.` or `./internal`),
+> "analyze accepts a project directory (e.g., `.` or `./src/snake_eyes`),
 > not a package pattern (e.g., `./...`, `./internal/...`). Package
 > patterns fail path validation with exit code 2. Re-invoke with a
 > directory."
@@ -553,7 +553,7 @@ When Dewey MCP tools are not available:
   suggest upgrading the binary. Do NOT hand-render the report
   skeleton.
 - **Timeout**: "Analysis timed out. Try analyzing a subdirectory
-  (e.g., `./internal` instead of the repository root) or increasing
+  (e.g., `./src/snake_eyes` instead of the repository root) or increasing
   the timeout with `--timeout`."
 - **Malformed JSON output**: "Analysis produced invalid output. Try
   running `vibe-check analyze <dir>` directly to see the raw output

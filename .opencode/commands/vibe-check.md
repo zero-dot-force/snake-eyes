@@ -35,7 +35,7 @@ such as `./internal/...` are rejected with exit code 2.
 /vibe-check                          # Summary mode, current directory (default)
 /vibe-check summary                  # Same as above
 /vibe-check detailed .               # Detailed mode, current directory
-/vibe-check detailed ./internal      # Detailed mode, scoped to the ./internal directory
+/vibe-check detailed ./src/snake_eyes # Detailed mode, scoped to the ./src/snake_eyes directory
 /vibe-check trending                 # Compare against previous snapshots
 ```
 
