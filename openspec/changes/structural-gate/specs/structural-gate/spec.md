@@ -34,12 +34,24 @@ The gate SHALL be advisory: for Python the ripwire graph is always partial and `
 
 ### Requirement: Vibe-check tooling matches the repository
 
-The scaffolded vibe-check tooling (`/vibe-check` and its agents) SHALL describe this Python repository. Module paths SHALL resolve from `pyproject.toml` (directory name as fallback); gate thresholds SHALL be stated in the agent prompt, not cited from Go source files absent from this repository; install guidance SHALL point at the pinned release binary; `go/packages`/cgo claims SHALL be scoped to Go language mode.
+The scaffolded vibe-check tooling (`/vibe-check` and its agents) SHALL describe this Python repository. Module paths SHALL resolve from `pyproject.toml` (directory name as fallback); gate thresholds SHALL be stated in the agent prompt; install guidance SHALL point at the pinned release binary; `go/packages`/cgo claims SHALL be scoped to Go language mode.
+
+The v0.7.0 regeneration (`vibe-check init --force` from the pinned v0.7.0 binary; PR #121) is recorded here as a deliberate acceptance with one deviation. Accepted as deliberate template content: language-generic wording naming "Go, Python or TypeScript", and citations of vibe-check's own source files (for example `metrics/verdict.go`) where the file states their provenance (a note naming the vibe-check repository). Example paths SHALL still reference paths that exist in this repository — `./src/snake_eyes`, never `./internal`. Recorded binary change: the v0.7.0 binary treats an unresolvable (empty) module path as a hard stop rather than warning and proceeding. Deviation: the `rm -rf /tmp/vibe-entropy.??????????` workspace-cleanup allowlist entry shipped by the template is dropped from divisor-entropy — its documented ten-`?` bound is arithmetically false under whole-value matcher semantics (`?` does not exclude `/`, and `/../../etc` is exactly ten characters) — so divisor-entropy removes the base worktree with `git worktree remove --force` and `git worktree prune` and leaves the `0700` `mktemp` workspace, holding only inert JSON, to the OS temp reaper; the template-side fix is tracked upstream in zero-dot-force/vibe-check.
 
 #### Scenario: Module-path resolution
 
 - **WHEN** an agent needs the module path for snapshot storage or retrieval
 - **THEN** it reads the project name from `pyproject.toml`, falling back to the directory name with a warning
+
+#### Scenario: Regenerated template content
+
+- **WHEN** the tooling is regenerated from a pinned release (`vibe-check init --force`)
+- **THEN** language-generic descriptions and provenance-stated citations of vibe-check's own source files are accepted as deliberate template content, example paths are restored to repository-matched paths such as `./src/snake_eyes`, and every local deviation from the template output is recorded in this delta
+
+#### Scenario: Workspace cleanup deviation
+
+- **WHEN** divisor-entropy completes a run — success, degraded, or failure
+- **THEN** it removes the base worktree with `git worktree remove --force`, runs `git worktree prune`, runs no `rm` command (no `rm` entry exists in its allowlist), and leaves the `0700` `mktemp` workspace to the OS temp reaper
 
 ### Requirement: Analyze invocations pass a directory
 
