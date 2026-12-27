@@ -167,7 +167,9 @@ uv run snake-eyes --stdio
 
 **Structural gate**: the `structural-gate` job in `.github/workflows/ci.yml`
 runs vibe-check's reusable structural gate on every code PR (chore PRs and
-pushes skip it), and `CI OK` requires it to succeed there. For Python it
+pushes skip it), and `CI OK` requires it to succeed there. `CI OK` also
+asserts the gate's two pins name the same release, so a dependabot bump
+that advances only one pin fails the required check. For Python it
 writes a coupling, cohesion and cycle report to the run's job summary but
 never fails a PR on a regression (ripwire graphs are partial, so the verdict
 is always COMMENT). A green check proves the gate ran, not that it enforced
