@@ -100,6 +100,9 @@ jobs:
     # tag — see "### Version pinning" in vibe-check's README
     # (github.com/zero-dot-force/vibe-check). v0.7.0 is the first release
     # with zero-dot-force/vibe-check#211, which teaches the gate Python.
+    # The ci-ok job asserts the pair names the same release: dependabot
+    # advances only the `uses:` side, so a skewed pair must fail the
+    # required check rather than run silently.
     uses: zero-dot-force/vibe-check/.github/workflows/reusable_structural_gate.yml@2a2b745db4e579cbda68513031f3e34cc0ec940b # v0.7.0
     permissions:
       contents: read # exactly the callee's declared scope (CI-020)
@@ -115,7 +118,10 @@ jobs:
   # The one required check: a skipped job reports no checks of its own, so
   # this always runs and fails unless scope succeeded, the test matrix
   # passed (code PRs and pushes) or was skipped (chore PRs), and the gate
-  # passed (code PRs) or was skipped (chore PRs and pushes).
+  # passed (code PRs) or was skipped (chore PRs and pushes). It also asserts
+  # the structural-gate pin pair names the same release on every event: the
+  # dependabot and automerge guards are gone, so this is what turns a
+  # skewed pair into a red required check.
   ci-ok:
     name: CI OK
     needs: [scope, test, structural-gate]
@@ -123,6 +129,37 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Assert structural-gate pin pair coherence
+        run: |
+          set -euo pipefail
+          workflow=.github/workflows/ci.yml
+
+          # `uses:` pins the reusable workflow at the commit SHA of a
+          # vibe-check release tag, with a `# vX.Y.Z` comment naming that tag
+          # (CI-003); `with: version:` pins the release binary. Dependabot
+          # advances only the `uses:` side, so an unattended bump can skew
+          # the pair — this check makes that drift fail the required check
+          # instead of running a mismatched pair silently.
+          mapfile -t uses_tags < <(sed -nE 's/^[[:space:]]*uses:[[:space:]]*zero-dot-force\/vibe-check\/\.github\/workflows\/reusable_structural_gate\.yml@[0-9a-f]{40}[[:space:]]*#[[:space:]]*(v[0-9]+\.[0-9]+\.[0-9]+)[[:space:]]*$/\1/p' "$workflow")
+          if [ "${#uses_tags[@]}" -ne 1 ]; then
+            echo "::error::structural-gate uses pin unreadable: expected one 'uses: ...@<40-hex> # vX.Y.Z' line in $workflow, found ${#uses_tags[@]}"
+            exit 1
+          fi
+
+          mapfile -t with_tags < <(sed -nE 's/^      version: "(v[0-9]+\.[0-9]+\.[0-9]+)"[[:space:]]*$/\1/p' "$workflow")
+          if [ "${#with_tags[@]}" -ne 1 ]; then
+            echo "::error::structural-gate with pin unreadable: expected one 'version: \"vX.Y.Z\"' line in $workflow, found ${#with_tags[@]}"
+            exit 1
+          fi
+
+          if [ "${uses_tags[0]}" != "${with_tags[0]}" ]; then
+            echo "::error::structural-gate pin mismatch: uses comment ${uses_tags[0]} != with version ${with_tags[0]}; move both pins to the same release together"
+            exit 1
+          fi
+          echo "structural-gate pin pair coherent at ${uses_tags[0]}"
       - env:
           SCOPE: ${{ needs.scope.result }}
           CODE: ${{ needs.scope.outputs.code }}
