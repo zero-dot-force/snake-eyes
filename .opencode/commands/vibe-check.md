@@ -1,11 +1,11 @@
 ---
-description: "Analyze architectural health metrics for this Python codebase"
+description: "Analyze architectural health metrics for a Go, Python or TypeScript codebase"
 agent: vibe-check-reporter
 ---
 <!-- scaffolded by vibe-check -->
 
-Analyze the architectural health of this Python codebase using coupling,
-cohesion, and design quality metrics. Summary and detailed reports are
+Analyze the architectural health of this codebase (Go, Python or
+TypeScript) using coupling, cohesion, and design quality metrics. Summary and detailed reports are
 rendered by `vibe-check report` from a fresh analysis snapshot — the
 same deterministic markdown the CLI emits — with the agent adding
 violation explanations and remediation advice.
@@ -35,7 +35,7 @@ such as `./internal/...` are rejected with exit code 2.
 /vibe-check                          # Summary mode, current directory (default)
 /vibe-check summary                  # Same as above
 /vibe-check detailed .               # Detailed mode, current directory
-/vibe-check detailed ./src/snake_eyes # Detailed mode, scoped to the src/snake_eyes directory
+/vibe-check detailed ./internal      # Detailed mode, scoped to the ./internal directory
 /vibe-check trending                 # Compare against previous snapshots
 ```
 
