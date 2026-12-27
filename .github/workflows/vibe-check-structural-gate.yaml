@@ -15,7 +15,7 @@
 # structural gate is intentionally not a required check.
 #
 # External chain, in order: the pinned workflow SHA below, the pinned
-# v0.5.0 release binary (checksum-verified by the callee), ripwire 0.7.0
+# v0.7.0 release binary (checksum-verified by the callee), ripwire 0.7.0
 # built from source on the runner — forced by mis-stamped Linux release
 # binaries (redhat-et/ripwire#1110; drop this link once a stamped release
 # ships) — and the ubuntu-latest toolchain.
@@ -28,11 +28,12 @@
 # the pinned ripwire binary and its own parser over the source, never this
 # repository's interpreter, package manager or build tooling, with a
 # read-only token, no secrets and no persisted checkout credentials.
-# Evidence, read from the source of vibe-check v0.5.0 (the binary
-# `version:` installs) and ripwire v0.7.0 (the release the callee builds).
-# vibe-check starts only two kinds of child process: ripwire
-# (internal/ripwireadapter/runner.go, sanitized env) and `git rev-parse`
-# (cmd/vibe-check/analyze.go). ripwire's own children are read-only git calls
+# Evidence, read from the source of vibe-check v0.5.0 and rechecked at
+# v0.7.0 (the binary `version:` installs), and ripwire v0.7.0 (the release
+# the callee builds). `analyze` starts only two kinds of child process:
+# ripwire (internal/ripwireadapter/runner.go, sanitized env) and `git
+# rev-parse` (cmd/vibe-check/analyze.go); v0.7.0's metrics/external.go
+# adapter has no caller outside tests. ripwire's own children are read-only git calls
 # with core.fsmonitor and filter drivers disabled (src/githarden.h). The
 # checkout's .git/config is written by actions/checkout, not taken from the
 # PR. This comes from reading the code; neither project has a test that
@@ -51,19 +52,18 @@ jobs:
     # Two pins: `uses:` carries a vibe-check commit SHA (immutable);
     # `with: version:` carries the release tag — see "### Version pinning" in
     # vibe-check's README (github.com/zero-dot-force/vibe-check).
-    # The workflow pin is ahead of v0.5.0: it is the merge of
-    # zero-dot-force/vibe-check#211, which teaches the reusable gate Python.
-    # Move both pins to the next release once it includes that change
-    # (tracked in #86). Until then the vibe-check pin is excluded from
-    # dependabot's grouped updates (.github/dependabot.yml) and from
-    # dependabot-automerge (.github/workflows/dependabot-automerge.yml),
-    # so a standalone bump waits for a person instead of auto-merging.
+    # Both pins name v0.7.0, the first release with the reusable gate's
+    # Python support (zero-dot-force/vibe-check#211). Move them together:
+    # dependabot sees only `uses:`, never `version:`, so the vibe-check pin
+    # stays out of dependabot's grouped updates (.github/dependabot.yml) and
+    # dependabot-automerge (.github/workflows/dependabot-automerge.yml), and
+    # a standalone bump waits for a person to move `version:` with it.
     #
     # For Python the gate reports but never fails a PR: ripwire graphs are
     # always partial, and `diff --gate` downgrades a partial result to COMMENT.
-    uses: zero-dot-force/vibe-check/.github/workflows/reusable_structural_gate.yml@47eea611f26bd6034c3cdb3af704d0ff32a552c5 # main after #211
+    uses: zero-dot-force/vibe-check/.github/workflows/reusable_structural_gate.yml@2a2b745db4e579cbda68513031f3e34cc0ec940b # v0.7.0
     with:
-      version: "v0.5.0"
+      version: "v0.7.0"
       # TODO: tighten-only overrides — uncomment to tighten beyond the protected
       # defaults (instability 0.15 / distance 0.20 / LCOM 2). Values must be
       # STRICTLY tighter; looser values are ignored by the gate.
