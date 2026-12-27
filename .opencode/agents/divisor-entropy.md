@@ -17,7 +17,6 @@ permission:
     "vibe-check analyze *": "allow"
     "vibe-check diff *": "allow"
     "mktemp -d /tmp/vibe-entropy.XXXXXXXXXX": "allow"
-    "rm -rf /tmp/vibe-entropy.??????????": "allow"
 ---
 <!-- scaffolded by vibe-check -->
 
@@ -173,8 +172,8 @@ this order before it is ever interpolated into a command:
 
    The worktree path MUST be inside `WORKSPACE` (for example
    `$WORKSPACE/base-worktree`) and MUST be outside the repository tree, so no
-   tool scanning the module picks it up and the single `rm -rf "$WORKSPACE"`
-   later cleans up both.
+   tool scanning the module picks it up; step 8 removes the worktree
+   explicitly and leaves the workspace to the OS temp reaper.
 
 5. **Analyze both refs with the SAME binary — outputs INSIDE the workspace.**
    Run `vibe-check analyze --output` on each ref, writing each JSON graph to a
@@ -244,24 +243,22 @@ this order before it is ever interpolated into a command:
    (exit 2, no payload — for example corrupt output at the workspace path
    despite an exit of 0 or 1) is reported as degraded.
 
-8. **Remove the worktree then the workspace — ALWAYS.** Regardless of
-   whether the run succeeded, degraded, or failed, remove the worktree first
-   and then the workspace. The worktree removal MUST target the path inside
-   `WORKSPACE`; the workspace removal uses the ten-`?` allowlist entry which
-   matches exactly the ten-character suffix `mktemp` produced:
+8. **Remove the worktree — ALWAYS.** Regardless of whether the run
+   succeeded, degraded, or failed, remove the worktree and prune stale
+   entries. The removal MUST target the worktree path inside `WORKSPACE`:
 
    ```bash
    git worktree remove --force "$WORKSPACE/base-worktree"
-   rm -rf "$WORKSPACE"
    git worktree prune
    ```
 
    - `git worktree remove --force "$WORKSPACE/base-worktree"` — always
      first, including when analysis failed, so no residual worktree remains.
-   - `rm -rf "$WORKSPACE"` — matches `rm -rf /tmp/vibe-entropy.??????????`
-     (exactly ten `?`, one per template `X`). Removing the workspace cleans
-     up both the worktree directory and both output files in one operation.
    - `git worktree prune` — final sweep for stale entries.
+   - The workspace itself is deliberately NOT removed: the allowlist carries
+     no `rm` entry (see "Workspace allowlist entries" below), and the `0700`
+     `mktemp` directory holds only two inert JSON files, so the OS temp
+     reaper owns its eventual removal.
    - If workspace creation itself failed (step 3 degraded without a
      workspace), this step is a no-op — there is nothing to remove and no
      fallback path was ever created.
@@ -417,10 +414,9 @@ unreliable/partial-measurement flag, or refuses an input entirely
 run as degraded — COMMENT with the failure attributed — and MUST NOT
 reclassify a degraded verdict as clean or APPROVE. The agent MUST NOT return
 a false APPROVE and MUST NOT crash the review. In every degraded case the
-agent MUST still remove the temporary workspace and worktree — worktree
-first (`git worktree remove --force "$WORKSPACE/base-worktree"`), then
-workspace (`rm -rf "$WORKSPACE"`), in that order — so no residual state
-remains.
+agent MUST still remove the worktree (`git worktree remove --force
+"$WORKSPACE/base-worktree"` followed by `git worktree prune`) so no residual
+worktree state remains; the workspace itself is left to the OS temp reaper.
 
 ---
 
@@ -461,7 +457,7 @@ do not act on it.
 
 ### Workspace allowlist entries — why they are shaped as they are
 
-The two workspace entries in the frontmatter allowlist are load-bearing and
+The `mktemp` workspace entry in the frontmatter allowlist is load-bearing and
 MUST NOT be widened:
 
 - `mktemp -d /tmp/vibe-entropy.XXXXXXXXXX` is an **exact literal** — it matches
@@ -471,33 +467,24 @@ MUST NOT be widened:
   (for example to `mktemp *` or `mktemp -d *`) would authorize arbitrary
   temp-file creation and must not be done.
 
-- `rm -rf /tmp/vibe-entropy.??????????` carries **exactly ten `?`**, one per
-  template `X`. OpenCode's permission matcher matches **whole values**: a
-  `*` matches zero or more characters including `/` and spaces, while a `?`
-  matches exactly one character. Ten `?` therefore matches only a single path
-  argument whose suffix is exactly ten characters — the exact width `mktemp`
-  produces. A second path argument (for example
-  `rm -rf /tmp/vibe-entropy.abc123def0 /etc`) makes the whole value longer
-  than the pattern and is denied. A longer string is likewise denied. This
-  bounds cleanup authority to `/tmp`: the repository tree, the home directory,
-  and top-level system paths are unreachable within ten characters (`/etc`
-  needs eleven, `/home` twelve).
-
-The bound is not absolute: `?` is not documented to exclude `/`, so a crafted
-ten-character suffix containing `..` sequences (for example `../../tmp/`) can
-resolve to `/tmp` itself or to a two-character top-level path that does not
-exist on supported platforms. This residual — strictly smaller than the `*`
-form it replaces (which would authorize any path and any number of arguments)
-— is accepted and enumerated here by design. Its mitigation is the
-workspace-path validation in step 3 of the delta workflow: the agent validates
-the captured `mktemp` output against `^/tmp/vibe-entropy\.[A-Za-z0-9]{10}$`
-before interpolating it into the `rm` command. Only a path that already
-matches that alphanumeric ten-character pattern reaches the `rm` invocation, so
-a crafted `../../tmp/`-style traversal cannot be synthesized from a legitimate
-`mktemp` capture.
-
-Do NOT widen either entry: do not replace the ten `?` with `*`, do not add a
-trailing `*`, do not broaden the prefix, and do not add additional `rm`
-variants. Any widening would reintroduce the over-authority this scoped design
-eliminates, and any new `rm` pattern must preserve the whole-value length
-constraint that makes the current bound effective.
+There is deliberately NO `rm` entry — including the
+`rm -rf /tmp/vibe-entropy.??????????` pattern the v0.7.0 template ships.
+That pattern's documented bound is arithmetically false. OpenCode's
+permission matcher matches **whole values**, and a `?` matches exactly one
+character with no documented exclusion of `/`. A suffix that begins with
+`/` therefore terminates the fixed prefix `/tmp/vibe-entropy.` early, and
+`/../../etc` — like `/../../usr` and `/../../var` — is exactly ten
+characters, resolving to a top-level system path. The template's own
+residual example (`../../tmp/`) already showed the bound was not sound: it
+resolves to `/tmp` itself. Reaching such a target needs a directory planted
+at the fixed prefix — trivial in a world-writable `/tmp` (CWE-377) or via
+the already-allowlisted `git worktree add *` — and the step-3 validation of
+the captured `mktemp` output constrains only the honest path, never an
+injected command. No `rm` pattern makes the bound both narrow and true
+under whole-value matcher semantics, so cleanup carries no `rm` authority
+at all: the worktree is removed with `git worktree remove --force` and
+`git worktree prune` (both allowlisted), and the `0700` `mktemp` workspace
+— holding two inert JSON files — is left to the OS temp reaper. Do not
+reintroduce an `rm` entry in any form, and do not widen the `mktemp`
+literal; the template-side fix is tracked upstream in
+zero-dot-force/vibe-check.
