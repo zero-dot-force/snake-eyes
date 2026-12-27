@@ -118,7 +118,7 @@ snake-eyes/
 │       └── pipeline.py      # run_test_mapping orchestration (test_mapping method)
 ├── docs/                    # effect-disposition.md (surface × visibility disposition table)
 ├── tests/
-├── .github/workflows/       # CI: ruff, mypy, pytest gates; vibe-check structural gate (advisory)
+├── .github/workflows/       # CI: ruff, mypy, pytest gates; vibe-check structural gate
 ├── pyproject.toml
 ├── uv.lock
 ├── README.md
@@ -165,12 +165,14 @@ uv run snake-eyes --stdio
 - `ruff format --check` -- formatting must pass, not auto-fix
 - `uv sync --locked` -- lockfile integrity
 
-**Structural gate (advisory)**: `.github/workflows/vibe-check-structural-gate.yaml`
-runs vibe-check's reusable structural gate on every PR. For Python it writes
-a coupling, cohesion and cycle report to the run's job summary but never
-fails a PR (ripwire graphs are partial, so the verdict is always COMMENT),
-and it is not a required check. A red run means the gate broke, not the PR;
-the workflow header lists what it depends on. Locally, `/vibe-check` runs
+**Structural gate**: the `structural-gate` job in `.github/workflows/ci.yml`
+runs vibe-check's reusable structural gate on every code PR (chore PRs and
+pushes skip it), and `CI OK` requires it to succeed there. For Python it
+writes a coupling, cohesion and cycle report to the run's job summary but
+never fails a PR on a regression (ripwire graphs are partial, so the verdict
+is always COMMENT). A green check proves the gate ran, not that it enforced
+anything; a red one means the gate broke, not that the PR regressed. The
+job's comment lists what it depends on. Locally, `/vibe-check` runs
 the same analysis (it needs `vibe-check` and ripwire 0.7.0 on PATH), and
 `divisor-entropy` joins the review council. Its verdict is COMMENT for the
 same reason, until vibe-check measures Python graphs in full.

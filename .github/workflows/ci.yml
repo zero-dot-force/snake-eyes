@@ -1,5 +1,6 @@
 # This workflow runs lint, formatting, type checking, and tests with
-# coverage on every push and pull request to main.
+# coverage on every push and pull request to main, and vibe-check's
+# structural gate on code pull requests. `CI OK` is the one required check.
 name: ci
 
 on:
@@ -50,12 +51,74 @@ jobs:
           grep -q 'signals/visibility.py' /tmp/per-module-cov.txt
           grep -q 'signals/adapter.py' /tmp/per-module-cov.txt
 
-  # The one required check: a skipped matrix reports no per-leg checks, so
-  # this always runs and fails unless scope succeeded and the test matrix
-  # passed (code PRs) or was skipped (chore PRs).
+  # vibe-check's structural gate: coupling, cohesion and cycles, head
+  # against base, reported in the run's job summary (Actions -> the run ->
+  # "structural-gate / Structural Gate" -> Summary). It posts no PR comment.
+  #
+  # For Python the gate reports but never fails a PR on a regression:
+  # ripwire graphs are always partial, and `diff --gate` downgrades a
+  # partial result to COMMENT. `CI OK` needs this job, so a red check means
+  # the gate itself broke (toolchain, pin, or network); a green one means
+  # it ran, not that a structural regression would have been caught. It
+  # starts enforcing on its own if the Python path ever gets full graphs.
+  #
+  # It runs on code pull requests only: it diffs the PR head against
+  # github.event.pull_request.base.sha, which a push has no counterpart
+  # for, and chore PRs skip it with the test matrix.
+  #
+  # External chain, in order: the pinned workflow SHA below, the pinned
+  # release binary (checksum-verified by the callee), ripwire 0.7.0 built
+  # from its tag on the runner (the callee's default `ripwire-version`;
+  # built because the Linux release binaries are mis-stamped,
+  # redhat-et/ripwire#1110: drop this link once a stamped release ships),
+  # and the ubuntu-latest toolchain.
+  #
+  # Cost: GitHub's cache is scoped to the branch that saved it and this job
+  # runs only on pull requests, so each new PR builds ripwire once (about
+  # 4.5 minutes); later pushes to the same PR restore it.
+  #
+  # Fork PRs run the gate. For Python that is accepted: vibe-check runs only
+  # the pinned ripwire binary and its own parser over the source, never this
+  # repository's interpreter, package manager or build tooling, with a
+  # read-only token, no secrets and no persisted checkout credentials.
+  # Evidence, read from the source of vibe-check v0.7.0 (the binary
+  # `version:` installs) and ripwire v0.7.0 (the release the callee builds).
+  # On the gate's path vibe-check starts only two kinds of child process:
+  # ripwire (internal/ripwireadapter/runner.go, sanitized env) and
+  # `git rev-parse` (cmd/vibe-check/analyze.go); its other one, `git
+  # ls-remote`, belongs to `vibe-check init`, which the gate never runs.
+  # ripwire's own children are read-only git calls with core.fsmonitor and
+  # filter drivers disabled (src/githarden.h). The checkout's .git/config is
+  # written by actions/checkout, not taken from the PR. This comes from
+  # reading the code; neither project has a test that asserts it. Whether
+  # to add a fork guard anyway is still open in #87.
+  structural-gate:
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.code == 'true'
+    # Two pins, moved together: `uses:` carries the commit SHA of a
+    # vibe-check release tag (immutable) and `with: version:` carries that
+    # tag — see "### Version pinning" in vibe-check's README
+    # (github.com/zero-dot-force/vibe-check). v0.7.0 is the first release
+    # with zero-dot-force/vibe-check#211, which teaches the gate Python.
+    uses: zero-dot-force/vibe-check/.github/workflows/reusable_structural_gate.yml@2a2b745db4e579cbda68513031f3e34cc0ec940b # v0.7.0
+    permissions:
+      contents: read # exactly the callee's declared scope (CI-020)
+    with:
+      version: "v0.7.0"
+      # Tighten-only overrides — uncomment to tighten beyond the protected
+      # defaults (instability 0.15 / distance 0.20 / LCOM 2). Values must be
+      # STRICTLY tighter; looser values are ignored by the gate.
+      # max-instability-delta: "0.10"
+      # max-distance-delta: "0.15"
+      # max-lcom-delta: "1"
+
+  # The one required check: a skipped job reports no checks of its own, so
+  # this always runs and fails unless scope succeeded, the test matrix
+  # passed (code PRs and pushes) or was skipped (chore PRs), and the gate
+  # passed (code PRs) or was skipped (chore PRs and pushes).
   ci-ok:
     name: CI OK
-    needs: [scope, test]
+    needs: [scope, test, structural-gate]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -64,6 +127,8 @@ jobs:
           SCOPE: ${{ needs.scope.result }}
           CODE: ${{ needs.scope.outputs.code }}
           TEST: ${{ needs.test.result }}
+          EVENT: ${{ github.event_name }}
+          GATE: ${{ needs.structural-gate.result }}
         run: |
           [ "$SCOPE" = success ] || { echo "::error::scope: $SCOPE"; exit 1; }
           case "$CODE" in
@@ -71,3 +136,8 @@ jobs:
             false) [ "$TEST" = skipped ] || { echo "::error::test: $TEST"; exit 1; } ;;
             *) echo "::error::scope code '$CODE'"; exit 1 ;;
           esac
+          if [ "$EVENT" = pull_request ] && [ "$CODE" = true ]; then
+            [ "$GATE" = success ] || { echo "::error::structural-gate: $GATE"; exit 1; }
+          else
+            [ "$GATE" = skipped ] || { echo "::error::structural-gate: $GATE"; exit 1; }
+          fi
