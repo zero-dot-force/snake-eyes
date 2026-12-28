@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
@@ -103,7 +103,7 @@ jobs:
     # The ci-ok job asserts the pair names the same release: dependabot
     # advances only the `uses:` side, so a skewed pair must fail the
     # required check rather than run silently.
-    uses: zero-dot-force/vibe-check/.github/workflows/reusable_structural_gate.yml@2a2b745db4e579cbda68513031f3e34cc0ec940b # v0.7.0
+    uses: zero-dot-force/vibe-check/.github/workflows/reusable_structural_gate.yml@003f648ecbc09617d2370dc4035e185579d74a40 # v0.8.0
     permissions:
       contents: read # exactly the callee's declared scope (CI-020)
     with:
