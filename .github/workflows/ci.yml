@@ -20,7 +20,7 @@ jobs:
   # Learnings-only and toolkit-rollout PRs skip the test matrix; pushes and
   # every other PR run it. See jflowers/ship's README, "pr-scope.yml".
   scope:
-    uses: jflowers/ship/.github/workflows/pr-scope.yml@89679f740f9a24b84eeb70d28ccefec616313f01 # v0.13.0
+    uses: jflowers/ship/.github/workflows/pr-scope.yml@bd62c0986c2bd9a614ed5499cb28ea748117afff # v0.14.1
     permissions:
       contents: read
 
